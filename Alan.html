@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>⚡ 真·三階魔方｜3x3格子版 + 天龍八部 ⚡</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { 
+            min-height: 100vh; 
+            font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; 
+            transition: all 0.3s; 
+            padding-bottom: 30px;
+        }
+        body.cube-mode { background: linear-gradient(135deg, #0a0a0a, #1a1a2e, #16213e, #0f3460); color: white; }
+        body.dragon-mode { background: linear-gradient(135deg, #1a0a00, #2d1a0a, #1a0a00); color: #e8d8b0; }
+        body.light-mode { background: linear-gradient(135deg, #f5f7fa, #e4e8f0); color: #1a1a2e; }
+        body.light-mode .cube-main, body.light-mode .bilibili-section,
+        body.light-mode .dragon-main, body.light-mode .bilibili-section-dragon { background: rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.1); }
+        body.lock-mode .btn, body.lock-mode .top-btn, body.lock-mode .cube3d,
+        body.lock-mode .character-card, body.lock-mode .video-container iframe,
+        body.lock-mode .face, body.lock-mode .color-option { pointer-events: none; }
+        
+        .top-bar { 
+            position: fixed; top: 15px; left: 15px; right: 15px; z-index: 100; 
+            display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; 
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(15px); 
+            padding: 8px 16px; border-radius: 40px; border: 1px solid rgba(255,255,255,0.2);
+        }
+        .mode-group, .feature-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .top-btn { 
+            padding: 8px 16px; font-size: 0.8rem; font-weight: bold; border: none; 
+            border-radius: 30px; cursor: pointer; transition: 0.2s;
+        }
+        .mode-cube { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .mode-dragon { background: linear-gradient(135deg, #8B4513, #D2691E); color: #ffd700; }
+        .feature-btn { background: #2c3e50; color: white; }
+        .lock-btn { background: #e74c3c; color: white; }
+        .light-btn { background: #f39c12; color: white; }
+        
+        .lock-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200; 
+            display: none; justify-content: center; align-items: center; flex-direction: column; gap: 20px;
+        }
+        .lock-overlay p { font-size: 1.5rem; color: white; }
+        .unlock-btn { padding: 15px 40px; font-size: 1.2rem; background: #2ed573; border: none; border-radius: 50px; color: white; font-weight: bold; cursor: pointer; }
+        
+        .container { position: relative; z-index: 10; max-width: 1200px; margin: 0 auto; padding: 100px 16px 40px; }
+        .mode-content { display: none; }
+        .mode-content.active { display: block; }
+        
+        .cube-layout { display: flex; flex-wrap: wrap; gap: 20px; }
+        .cube-main { flex: 2; min-width: 350px; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        
+        /* 3x3 格子魔方樣式 */
+        .cube3d {
+            width: 300px;
+            height: 300px;
+            margin: 0 auto;
+            position: relative;
+            transform-style: preserve-3d;
+            cursor: grab;
+        }
+        .cube3d:active { cursor: grabbing; }
+        .face {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 2px;
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .sticker {
+            background: #888;
+            border-radius: 4px;
+            transition: all 0.05s;
+        }
+        /* 六面位置 */
+        .front  { transform: translateZ(150px); }
+        .back   { transform: rotateY(180deg) translateZ(150px); }
+        .right  { transform: rotateY(90deg) translateZ(150px); }
+        .left   { transform: rotateY(-90deg) translateZ(150px); }
+        .top    { transform: rotateX(90deg) translateZ(150px); }
+        .bottom { transform: rotateX(-90deg) translateZ(150px); }
+        
+        .control-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0; }
+        .btn { 
+            background: linear-gradient(135deg, #667eea, #764ba2); border: none; 
+            padding: 10px 18px; font-weight: bold; color: white; border-radius: 30px; 
+            cursor: pointer; font-size: 0.9rem;
+        }
+        .timer-display { 
+            font-size: 3rem; font-family: monospace; text-align: center; 
+            background: rgba(0,0,0,0.5); padding: 15px; border-radius: 20px; margin: 15px 0; 
+        }
+        .scramble-text { font-family: monospace; font-size: 1rem; text-align: center; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 15px; word-break: break-all; }
+        .stats { display: flex; justify-content: center; gap: 15px; margin: 15px 0; flex-wrap: wrap; }
+        .stat-card { background: rgba(0,0,0,0.4); padding: 8px 15px; border-radius: 15px; text-align: center; font-size: 0.9rem; }
+        .chart-container { margin-top: 20px; padding: 15px; background: rgba(0,0,0,0.3); border-radius: 15px; }
+        canvas { max-width: 100%; background: rgba(255,255,255,0.05); border-radius: 10px; height: auto; }
+        
+        .bilibili-section { flex: 1; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .search-input { flex: 1; padding: 12px; border-radius: 30px; border: none; background: rgba(255,255,255,0.2); color: white; font-size: 1rem; outline: none; }
+        .search-input::placeholder { color: rgba(255,255,255,0.6); }
+        .search-btn { background: #ff6b6b; border: none; padding: 12px 20px; border-radius: 30px; color: white; font-weight: bold; cursor: pointer; }
+        .video-list { max-height: 400px; overflow-y: auto; }
+        .video-item { display: flex; gap: 12px; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 15px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+        .video-item:active { transform: scale(0.98); }
+        .video-info { flex: 1; }
+        .video-title { font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; }
+        .video-author { font-size: 0.7rem; opacity: 0.7; }
+        .video-player { margin-top: 20px; }
+        .video-player iframe { width: 100%; height: 220px; border-radius: 15px; }
+        .loading { text-align: center; padding: 20px; color: #ffd700; }
+        
+        /* 天龍八部樣式 */
+        .dragon-layout { display: flex; flex-wrap: wrap; gap: 20px; }
+        .dragon-main { flex: 2; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .dragon-main h2 { color: #ffd700; border-left: 4px solid #ffd700; padding-left: 12px; margin: 20px 0 12px; font-size: 1.2rem; }
+        .character-grid { display: flex; flex-wrap: wrap; gap: 15px; margin: 15px 0; }
+        .character-card { 
+            flex: 1; min-width: 100px; background: rgba(0,0,0,0.4); border-radius: 20px; 
+            padding: 12px; text-align: center; border: 1px solid rgba(218,165,32,0.3); 
+            cursor: pointer; transition: 0.2s;
+        }
+        .character-card:active { transform: scale(0.97); }
+        .ranking-list { list-style: none; }
+        .ranking-list li { padding: 6px 0; border-bottom: 1px solid rgba(218,165,32,0.2); font-size: 0.9rem; }
+        .quote-text { font-style: italic; font-size: 1rem; background: rgba(0,0,0,0.4); padding: 12px; border-radius: 15px; margin: 15px 0; }
+        .map-container { background: rgba(0,0,0,0.3); border-radius: 15px; padding: 12px; margin: 15px 0; }
+        .map-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        .map-location { background: rgba(218,165,32,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; }
+        .relation-chart { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 15px 0; }
+        .relation-node { background: rgba(0,0,0,0.4); border-radius: 12px; padding: 6px 12px; text-align: center; font-size: 0.8rem; }
+        .luck-btn { background: linear-gradient(135deg, #ffd700, #ff8c00); border: none; padding: 10px 20px; font-weight: bold; border-radius: 40px; cursor: pointer; margin: 10px 0; }
+        .luck-result { margin-top: 10px; font-size: 1rem; }
+        .bilibili-section-dragon { flex: 1; min-width: 280px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 25px; padding: 20px; }
+        .bilibili-section-dragon .search-input { background: rgba(255,255,255,0.15); }
+        
+        @media (max-width: 800px) {
+            .cube3d { width: 240px; height: 240px; }
+            .face { width: 240px; height: 240px; }
+            .front, .back, .right, .left, .top, .bottom { transform: translateZ(120px); }
+            .back { transform: rotateY(180deg) translateZ(120px); }
+            .right { transform: rotateY(90deg) translateZ(120px); }
+            .left { transform: rotateY(-90deg) translateZ(120px); }
+            .top { transform: rotateX(90deg) translateZ(120px); }
+            .bottom { transform: rotateX(-90deg) translateZ(120px); }
+            .timer-display { font-size: 2rem; }
+            .top-btn { padding: 6px 12px; font-size: 0.7rem; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body class="cube-mode">
+
+<div class="lock-overlay" id="lockOverlay">
+    <p>🔒 鎖定模式</p>
+    <button class="unlock-btn" id="unlockBtn">點擊解鎖</button>
+</div>
+
+<div class="top-bar">
+    <div class="mode-group">
+        <button class="top-btn mode-cube" id="cubeModeBtn">🧩 魔方</button>
+        <button class="top-btn mode-dragon" id="dragonModeBtn">🐉 天龍八部</button>
+    </div>
+    <div class="feature-group">
+        <button class="top-btn feature-btn" id="lightModeBtn">🌙 主題</button>
+        <button class="top-btn lock-btn" id="lockModeBtn">🔒 鎖定</button>
+    </div>
+</div>
+
+<!-- 魔方模式 -->
+<div class="mode-content active" id="cubeContent">
+    <div class="container">
+        <div class="cube-layout">
+            <div class="cube-main">
+                <div style="text-align:center; overflow-x:auto;">
+                    <div class="cube3d" id="rubikCube">
+                        <!-- 六個面會由 JS 動態生成 -->
+                    </div>
+                </div>
+                
+                <div class="control-buttons">
+                    <button class="btn" id="scrambleBtn">🎲 隨機打亂</button>
+                    <button class="btn" id="resetViewBtn">🔄 重置視角</button>
+                </div>
+                <div class="timer-display" id="timerDisplay">00:00.00</div>
+                <div class="scramble-text" id="scrambleFormula">R U R' U'</div>
+                <div class="stats">
+                    <div class="stat-card">📊 當前: <span id="currentTime">0.00</span>s</div>
+                    <div class="stat-card">🏆 最佳: <span id="bestTime">--</span>s</div>
+                    <div class="stat-card">📈 Ao5: <span id="ao5">--</span>s</div>
+                </div>
+                <div class="control-buttons">
+                    <button class="btn" id="startTimerBtn">▶ 開始</button>
+                    <button class="btn" id="stopTimerBtn">⏸ 停止</button>
+                    <button class="btn" id="resetTimerBtn">🔄 歸零</button>
+                </div>
+                <p style="text-align:center; margin-top:10px; opacity:0.7;">👆 點擊開始/停止計時 | 手指拖曳旋轉魔方</p>
+                <div class="chart-container">
+                    <canvas id="timeChart" width="400" height="150"></canvas>
+                    <p style="text-align:center; font-size:0.7rem;">📊 最近成績趨勢</p>
+                </div>
+            </div>
+            
+            <div class="bilibili-section">
+                <h3>🎬 B站影片搜尋</h3>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="searchInputCube" placeholder="輸入關鍵字，如：魔方教學" value="魔方教學">
+                    <button class="search-btn" id="searchBtnCube">🔍 搜尋</button>
+                </div>
+                <div class="video-list" id="videoListCube"><div class="loading">點擊搜尋找影片～</div></div>
+                <div class="video-player" id="videoPlayerCube"><iframe src="https://player.bilibili.com/player.html?bvid=BV1GJ411x7h7&page=1&high_quality=1&autoplay=0" allowfullscreen></iframe></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 天龍八部模式 -->
+<div class="mode-content" id="dragonContent">
+    <div class="container">
+        <div class="dragon-layout">
+            <div class="dragon-main">
+                <h1 style="text-align:center; font-size:1.8rem; color:#ffd700;">🐉 天龍八部</h1>
+                <p style="text-align:center; opacity:0.8;">金庸 · 武俠巔峰</p>
+                <h2>👥 三大主角</h2>
+                <div class="character-grid">
+                    <div class="character-card" data-char="qiaofeng"><h3>🏹 喬峰</h3><p>丐幫幫主</p></div>
+                    <div class="character-card" data-char="duanyu"><h3>🌸 段譽</h3><p>大理世子</p></div>
+                    <div class="character-card" data-char="xuzhu"><h3>🙏 虛竹</h3><p>靈鷲宮主</p></div>
+                </div>
+                <h2>🗺️ 江湖地圖</h2>
+                <div class="map-container"><div class="map-row">
+                    <span class="map-location">🏔️ 少室山</span><span class="map-location">🏯 大理</span><span class="map-location">🏰 雁門關</span>
+                    <span class="map-location">⛩️ 靈鷲宮</span><span class="map-location">🌊 太湖</span><span class="map-location">🏛️ 丐幫總舵</span>
+                    <span class="map-location">🌸 曼陀山莊</span><span class="map-location">⚔️ 聚賢莊</span>
+                </div></div>
+                <h2>⚔️ 角色關係</h2>
+                <div class="relation-chart">
+                    <div class="relation-node">喬峰❤️阿朱</div><div class="relation-node">段譽❤️王語嫣</div>
+                    <div class="relation-node">虛竹❤️夢姑</div><div class="relation-node">喬峰🤝段譽</div>
+                    <div class="relation-node">喬峰🤝虛竹</div><div class="relation-node">段譽🤝虛竹</div>
+                </div>
+                <h2>🎲 隨機武功</h2>
+                <button class="luck-btn" id="luckBtn">✨ 抽武功 ✨</button>
+                <div class="luck-result" id="luckResult">點擊抽籤</div>
+                <h2>📖 章節列表</h2>
+                <div id="chapterList" style="max-height:250px; overflow-y:auto; background:rgba(0,0,0,0.3); border-radius:15px; padding:10px;"></div>
+                <h2>🏆 武功排行榜</h2>
+                <ul class="ranking-list"><li>🥇 六脈神劍</li><li>🥈 降龍十八掌</li><li>🥉 北冥神功</li><li>4️⃣ 天山折梅手</li><li>5️⃣ 斗轉星移</li></ul>
+                <h2>💬 經典語錄</h2>
+                <div class="quote-text" id="dragonQuote">「阿朱就是阿朱，四海列國，千秋萬載，就只一個阿朱。」</div>
+            </div>
+            
+            <div class="bilibili-section-dragon">
+                <h3>🎬 B站影片搜尋</h3>
+                <div class="search-box">
+                    <input type="text" class="search-input" id="searchInputDragon" placeholder="輸入關鍵字，如：天龍八部" value="天龍八部">
+                    <button class="search-btn" id="searchBtnDragon">🔍 搜尋</button>
+                </div>
+                <div class="video-list" id="videoListDragon"><div class="loading">點擊搜尋找影片～</div></div>
+                <div class="video-player" id="videoPlayerDragon"><iframe src="https://player.bilibili.com/player.html?bvid=BV1jx411c7Fv&page=1&high_quality=1&autoplay=0" allowfullscreen></iframe></div>
+                <h3 style="margin-top:20px;">📖 小說資訊</h3>
+                <ul class="ranking-list"><li>📝 金庸</li><li>📅 1963-1966</li><li>🏛️ 北宋哲宗</li><li>🎭 眾生皆苦</li></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ========== 魔方狀態 (3x3 標準配色) ==========
+        // 顏色: 0:白, 1:黃, 2:紅, 3:橙, 4:藍, 5:綠
+        const colorMap = ['#ffffff', '#ffd700', '#ff4757', '#ffa502', '#1e90ff', '#2ed573'];
+        const faceNames = ['上', '下', '前', '後', '左', '右'];
+        
+        // 初始狀態 - 每個面9個格子都是同一個顏色
+        let cubeState = {
+            U: Array(9).fill(0),  // 上 白
+            D: Array(9).fill(1),  // 下 黃
+            F: Array(9).fill(2),  // 前 紅
+            B: Array(9).fill(3),  // 後 橙
+            L: Array(9).fill(4),  // 左 藍
+            R: Array(9).fill(5)   // 右 綠
+        };
+        
+        // 創建魔方 HTML
+        function createCubeHTML() {
+            const cubeDiv = document.getElementById('rubikCube');
+            const faces = ['front', 'back', 'right', 'left', 'top', 'bottom'];
+            const faceIds = ['F', 'B', 'R', 'L', 'U', 'D'];
+            cubeDiv.innerHTML = '';
+            for(let i = 0; i < faces.length; i++) {
+                const faceDiv = document.createElement('div');
+                faceDiv.className = `face ${faces[i]}`;
+                faceDiv.id = `face_${faceIds[i]}`;
+                for(let r = 0; r < 3; r++) {
+                    for(let c = 0; c < 3; c++) {
+                        const sticker = document.createElement('div');
+                        sticker.className = 'sticker';
+                        const idx = r * 3 + c;
+                        let colorIdx = 0;
+                        if(faceIds[i] === 'U') colorIdx = cubeState.U[idx];
+                        else if(faceIds[i] === 'D') colorIdx = cubeState.D[idx];
+                        else if(faceIds[i] === 'F') colorIdx = cubeState.F[idx];
+                        else if(faceIds[i] === 'B') colorIdx = cubeState.B[idx];
+                        else if(faceIds[i] === 'L') colorIdx = cubeState.L[idx];
+                        else colorIdx = cubeState.R[idx];
+                        sticker.style.backgroundColor = colorMap[colorIdx];
+                        sticker.style.border = '1px solid rgba(0,0,0,0.3)';
+                        faceDiv.appendChild(sticker);
+                    }
+                }
+                cubeDiv.appendChild(faceDiv);
+            }
+        }
+        
+        function updateAllFaces() {
+            const faceOrder = ['U', 'D', 'F', 'B', 'L', 'R'];
+            for(let fi = 0; fi < faceOrder.length; fi++) {
+                const f = faceOrder[fi];
+                const faceDiv = document.getElementById(`face_${f}`);
+                if(!faceDiv) continue;
+                const stickers = faceDiv.querySelectorAll('.sticker');
+                let stateArr;
+                if(f === 'U') stateArr = cubeState.U;
+                else if(f === 'D') stateArr = cubeState.D;
+                else if(f === 'F') stateArr = cubeState.F;
+                else if(f === 'B') stateArr = cubeState.B;
+                else if(f === 'L') stateArr = cubeState.L;
+                else stateArr = cubeState.R;
+                for(let i = 0; i < 9; i++) {
+                    stickers[i].style.backgroundColor = colorMap[stateArr[i]];
+                }
+            }
+        }
+        
+        // 旋轉輔助函數
+        function rotateFace(face, clockwise) {
+            const faceState = cubeState[face];
+            const newState = [...faceState];
+            if(clockwise) {
+                newState[0] = faceState[6];
+                newState[1] = faceState[3];
+                newState[2] = faceState[0];
+                newState[3] = faceState[7];
+                newState[4] = faceState[4];
+                newState[5] = faceState[1];
+                newState[6] = faceState[8];
+                newState[7] = faceState[5];
+                newState[8] = faceState[2];
+            } else {
+                newState[0] = faceState[2];
+                newState[1] = faceState[5];
+                newState[2] = faceState[8];
+                newState[3] = faceState[1];
+                newState[4] = faceState[4];
+                newState[5] = faceState[7];
+                newState[6] = faceState[0];
+                newState[7] = faceState[3];
+                newState[8] = faceState[6];
+            }
+            cubeState[face] = newState;
+        }
+        
+        function rotateAdjacent(face, clockwise) {
+            // 簡化版：只更新相鄰面的邊緣格子
+            if(face === 'U') {
+                const temp = [...cubeState.F.slice(0,3)];
+                if(clockwise) {
+                    cubeState.F[0] = cubeState.R[0]; cubeState.F[1] = cubeState.R[1]; cubeState.F[2] = cubeState.R[2];
+                    cubeState.R[0] = cubeState.B[0]; cubeState.R[1] = cubeState.B[1]; cubeState.R[2] = cubeState.B[2];
+                    cubeState.B[0] = cubeState.L[0]; cubeState.B[1] = cubeState.L[1]; cubeState.B[2] = cubeState.L[2];
+                    cubeState.L[0] = temp[0]; cubeState.L[1] = temp[1]; cubeState.L[2] = temp[2];
+                } else {
+                    cubeState.F[0] = cubeState.L[0]; cubeState.F[1] = cubeState.L[1]; cubeState.F[2] = cubeState.L[2];
+                    cubeState.L[0] = cubeState.B[0]; cubeState.L[1] = cubeState.B[1]; cubeState.L[2] = cubeState.B[2];
+                    cubeState.B[0] = cubeState.R[0]; cubeState.B[1] = cubeState.R[1]; cubeState.B[2] = cubeState.R[2];
+                    cubeState.R[0] = temp[0]; cubeState.R[1] = temp[1]; cubeState.R[2] = temp[2];
+                }
+            } else if(face === 'D') {
+                const temp = [...cubeState.F.slice(6,9)];
+                if(clockwise) {
+                    cubeState.F[6] = cubeState.L[6]; cubeState.F[7] = cubeState.L[7]; cubeState.F[8] = cubeState.L[8];
+                    cubeState.L[6] = cubeState.B[6]; cubeState.L[7] = cubeState.B[7]; cubeState.L[8] = cubeState.B[8];
+                    cubeState.B[6] = cubeState.R[6]; cubeState.B[7] = cubeState.R[7]; cubeState.B[8] = cubeState.R[8];
+                    cubeState.R[6] = temp[0]; cubeState.R[7] = temp[1]; cubeState.R[8] = temp[2];
+                } else {
+                    cubeState.F[6] = cubeState.R[6]; cubeState.F[7] = cubeState.R[7]; cubeState.F[8] = cubeState.R[8];
+                    cubeState.R[6] = cubeState.B[6]; cubeState.R[7] = cubeState.B[7]; cubeState.R[8] = cubeState.B[8];
+                    cubeState.B[6] = cubeState.L[6]; cubeState.B[7] = cubeState.L[7]; cubeState.B[8] = cubeState.L[8];
+                    cubeState.L[6] = temp[0]; cubeState.L[7] = temp[1]; cubeState.L[8] = temp[2];
+                }
+            } else if(face === 'F') {
+                const temp = [...cubeState.U.slice(6,9)];
+                if(clockwise) {
+                    cubeState.U[6] = cubeState.L[8]; cubeState.U[7] = cubeState.L[5]; cubeState.U[8] = cubeState.L[2];
+                    cubeState.L[2] = cubeState.D[2]; cubeState.L[5] = cubeState.D[1]; cubeState.L[8] = cubeState.D[0];
+                    cubeState.D[0] = cubeState.R[0]; cubeState.D[1] = cubeState.R[3]; cubeState.D[2] = cubeState.R[6];
+                    cubeState.R[0] = temp[0]; cubeState.R[3] = temp[1]; cubeState.R[6] = temp[2];
+                } else {
+                    cubeState.U[6] = cubeState.R[0]; cubeState.U[7] = cubeState.R[3]; cubeState.U[8] = cubeState.R[6];
+                    cubeState.R[0] = cubeState.D[0]; cubeState.R[3] = cubeState.D[1]; cubeState.R[6] = cubeState.D[2];
+                    cubeState.D[0] = cubeState.L[8]; cubeState.D[1] = cubeState.L[5]; cubeState.D[2] = cubeState.L[2];
+                    cubeState.L[2] = temp[2]; cubeState.L[5] = temp[1]; cubeState.L[8] = temp[0];
+                }
+            } else if(face === 'B') {
+                const temp = [...cubeState.U.slice(0,3)];
+                if(clockwise) {
+                    cubeState.U[0] = cubeState.R[2]; cubeState.U[1] = cubeState.R[5]; cubeState.U[2] = cubeState.R[8];
+                    cubeState.R[2] = cubeState.D[8]; cubeState.R[5] = cubeState.D[7]; cubeState.R[8] = cubeState.D[6];
+                    cubeState.D[6] = cubeState.L[0]; cubeState.D[7] = cubeState.L[3]; cubeState.D[8] = cubeState.L[6];
+                    cubeState.L[0] = temp[2]; cubeState.L[3] = temp[1]; cubeState.L[6] = temp[0];
+                } else {
+                    cubeState.U[0] = cubeState.L[6]; cubeState.U[1] = cubeState.L[3]; cubeState.U[2] = cubeState.L[0];
+                    cubeState.L[0] = cubeState.D[6]; cubeState.L[3] = cubeState.D[7]; cubeState.L[6] = cubeState.D[8];
+                    cubeState.D[6] = cubeState.R[8]; cubeState.D[7] = cubeState.R[5]; cubeState.D[8] = cubeState.R[2];
+                    cubeState.R[2] = temp[0]; cubeState.R[5] = temp[1]; cubeState.R[8] = temp[2];
+                }
+            } else if(face === 'L') {
+                const temp = [cubeState.U[0], cubeState.U[3], cubeState.U[6]];
+                if(clockwise) {
+                    cubeState.U[0] = cubeState.B[8]; cubeState.U[3] = cubeState.B[5]; cubeState.U[6] = cubeState.B[2];
+                    cubeState.B[2] = cubeState.D[0]; cubeState.B[5] = cubeState.D[3]; cubeState.B[8] = cubeState.D[6];
+                    cubeState.D[0] = cubeState.F[0]; cubeState.D[3] = cubeState.F[3]; cubeState.D[6] = cubeState.F[6];
+                    cubeState.F[0] = temp[0]; cubeState.F[3] = temp[1]; cubeState.F[6] = temp[2];
+                } else {
+                    cubeState.U[0] = cubeState.F[0]; cubeState.U[3] = cubeState.F[3]; cubeState.U[6] = cubeState.F[6];
+                    cubeState.F[0] = cubeState.D[0]; cubeState.F[3] = cubeState.D[3]; cubeState.F[6] = cubeState.D[6];
+                    cubeState.D[0] = cubeState.B[2]; cubeState.D[3] = cubeState.B[5]; cubeState.D[6] = cubeState.B[8];
+                    cubeState.B[2] = temp[2]; cubeState.B[5] = temp[1]; cubeState.B[8] = temp[0];
+                }
+            } else if(face === 'R') {
+                const temp = [cubeState.U[2], cubeState.U[5], cubeState.U[8]];
+                if(clockwise) {
+                    cubeState.U[2] = cubeState.F[2]; cubeState.U[5] = cubeState.F[5]; cubeState.U[8] = cubeState.F[8];
+                    cubeState.F[2] = cubeState.D[2]; cubeState.F[5] = cubeState.D[5]; cubeState.F[8] = cubeState.D[8];
+                    cubeState.D[2] = cubeState.B[6]; cubeState.D[5] = cubeState.B[3]; cubeState.D[8] = cubeState.B[0];
+                    cubeState.B[0] = temp[2]; cubeState.B[3] = temp[1]; cubeState.B[6] = temp[0];
+                } else {
+                    cubeState.U[2] = cubeState.B[6]; cubeState.U[5] = cubeState.B[3]; cubeState.U[8] = cubeState.B[0];
+                    cubeState.B[0] = cubeState.D[8]; cubeState.B[3] = cubeState.D[5]; cubeState.B[6] = cubeState.D[2];
+                    cubeState.D[2] = cubeState.F[2]; cubeState.D[5] = cubeState.F[5]; cubeState.D[8] = cubeState.F[8];
+                    cubeState.F[2] = temp[0]; cubeState.F[5] = temp[1]; cubeState.F[8] = temp[2];
+                }
+            }
+        }
+        
+        function applyMove(move) {
+            let face = move[0];
+            let isPrime = move.includes("'");
+            let is2 = move.includes("2");
+            let times = is2 ? 2 : 1;
+            if(isPrime) times = 3;
+            for(let t = 0; t < times; t++) {
+                if(face === 'U') { rotateFace('U', true); rotateAdjacent('U', true); }
+                else if(face === 'D') { rotateFace('D', true); rotateAdjacent('D', true); }
+                else if(face === 'F') { rotateFace('F', true); rotateAdjacent('F', true); }
+                else if(face === 'B') { rotateFace('B', true); rotateAdjacent('B', true); }
+                else if(face === 'L') { rotateFace('L', true); rotateAdjacent('L', true); }
+                else if(face === 'R') { rotateFace('R', true); rotateAdjacent('R', true); }
+            }
+            updateAllFaces();
+        }
+        
+        function randomScramble() {
+            const movesList = ['U', "U'", 'U2', 'D', "D'", 'D2', 'F', "F'", 'F2', 'B', "B'", 'B2', 'L', "L'", 'L2', 'R', "R'", 'R2'];
+            let scramble = [];
+            for(let i = 0; i < 25; i++) {
+                let move = movesList[Math.floor(Math.random() * movesList.length)];
+                scramble.push(move);
+                applyMove(move);
+            }
+            document.getElementById('scrambleFormula').textContent = scramble.join(' · ');
+        }
+        
+        // ========== 模式切換 ==========
+        const cubeContent = document.getElementById('cubeContent');
+        const dragonContent = document.getElementById('dragonContent');
+        const body = document.body;
+        document.getElementById('cubeModeBtn').onclick = () => {
+            cubeContent.classList.add('active');
+            dragonContent.classList.remove('active');
+            body.classList.remove('dragon-mode');
+            body.classList.add('cube-mode');
+        };
+        document.getElementById('dragonModeBtn').onclick = () => {
+            dragonContent.classList.add('active');
+            cubeContent.classList.remove('active');
+            body.classList.remove('cube-mode');
+            body.classList.add('dragon-mode');
+        };
+        
+        // 主題切換
+        let isLight = false;
+        document.getElementById('lightModeBtn').onclick = () => {
+            isLight = !isLight;
+            if(isLight) body.classList.add('light-mode');
+            else body.classList.remove('light-mode');
+        };
+        
+        // 鎖定模式
+        const lockOverlay = document.getElementById('lockOverlay');
+        document.getElementById('lockModeBtn').onclick = () => { body.classList.add('lock-mode'); lockOverlay.style.display = 'flex'; };
+        document.getElementById('unlockBtn').onclick = () => { body.classList.remove('lock-mode'); lockOverlay.style.display = 'none'; };
+        
+        // B站搜尋
+        const videoDatabase = {
+            cube: [
+                { title: '【魔方教學】三階魔方零基礎還原教程', bvid: 'BV1GJ411x7h7', author: '魔方教學頻道' },
+                { title: 'CFOP完整教學｜從入門到20秒', bvid: 'BV1t4411N7fG', author: '魔方高手' },
+                { title: '魔方提速秘訣｜F2L技巧全解析', bvid: 'BV1xx411c7iH', author: 'CubeMaster' },
+                { title: '三階魔方世界紀錄精華', bvid: 'BV1Wv411B7xJ', author: '魔方賽事' },
+                { title: '金字塔魔方教學', bvid: 'BV1b4411Y7zK', author: '趣味魔方' }
+            ],
+            dragon: [
+                { title: '【天龍八部】97版經典回顧', bvid: 'BV1jx411c7Fv', author: '武俠經典' },
+                { title: '喬峰精彩打戲｜降龍十八掌', bvid: 'BV1ps411j7dN', author: '武俠剪輯' },
+                { title: '天龍八部人物分析｜喬峰篇', bvid: 'BV1Ss411j7bK', author: '金庸講堂' },
+                { title: '段譽六脈神劍名場面', bvid: 'BV1Ex411c7Qn', author: '武俠回憶' },
+                { title: '虛竹奇遇記｜靈鷲宮主之路', bvid: 'BV1Jt411H7cR', author: '金庸解析' }
+            ]
+        };
+        
+        function searchVideos(keyword, mode) {
+            const isCube = keyword.includes('魔') || keyword.includes('方') || keyword.includes('cube') || keyword.includes('CFOP');
+            const isDragon = keyword.includes('天龍') || keyword.includes('龍') || keyword.includes('喬峰') || keyword.includes('金庸');
+            let videos = [];
+            if(isCube) videos = videoDatabase.cube;
+            else if(isDragon) videos = videoDatabase.dragon;
+            else videos = videoDatabase.cube;
+            
+            const videoListDiv = mode === 'cube' ? document.getElementById('videoListCube') : document.getElementById('videoListDragon');
+            const playerDiv = mode === 'cube' ? document.getElementById('videoPlayerCube') : document.getElementById('videoPlayerDragon');
+            
+            videoListDiv.innerHTML = '';
+            videos.forEach(video => {
+                const item = document.createElement('div');
+                item.className = 'video-item';
+                item.innerHTML = `<div class="video-info"><div class="video-title">📹 ${video.title}</div><div class="video-author">👤 ${video.author}</div></div>`;
+                item.onclick = () => {
+                    playerDiv.innerHTML = `<iframe src="https://player.bilibili.com/player.html?bvid=${video.bvid}&page=1&high_quality=1&autoplay=1" allowfullscreen></iframe>`;
+                    playerDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                };
+                videoListDiv.appendChild(item);
+            });
+        }
+        
+        document.getElementById('searchBtnCube').onclick = () => { searchVideos(document.getElementById('searchInputCube').value, 'cube'); };
+        document.getElementById('searchBtnDragon').onclick = () => { searchVideos(document.getElementById('searchInputDragon').value, 'dragon'); };
+        
+        // 3D魔方視角控制
+        const cubeDiv = document.getElementById('rubikCube');
+        let drag = false, sx, sy, rx = 25, ry = 35;
+        cubeDiv.addEventListener('touchstart', (e) => { e.preventDefault(); drag = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+        cubeDiv.addEventListener('touchmove', (e) => { if(!drag) return; e.preventDefault(); ry += (e.touches[0].clientX - sx) * 0.5; rx -= (e.touches[0].clientY - sy) * 0.5; cubeDiv.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+        cubeDiv.addEventListener('touchend', () => { drag = false; });
+        cubeDiv.addEventListener('mousedown', (e) => { drag = true; sx = e.clientX; sy = e.clientY; });
+        window.addEventListener('mousemove', (e) => { if(!drag) return; ry += (e.clientX - sx)*0.5; rx -= (e.clientY - sy)*0.5; cubeDiv.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; sx = e.clientX; sy = e.clientY; });
+        window.addEventListener('mouseup', () => { drag = false; });
+        cubeDiv.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+        document.getElementById('resetViewBtn').onclick = () => { rx = 25; ry = 35; cubeDiv.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; };
+        
+        // 計時器
+        let timerInt = null, timerRun = false, elapsed = 0;
+        let best = localStorage.getItem('bestTime') ? parseFloat(localStorage.getItem('bestTime')) : Infinity;
+        let times = JSON.parse(localStorage.getItem('timesList')) || [];
+        let chartIns = null;
+        function fmt(ms) { let s = Math.floor(ms/1000); let c = Math.floor((ms%1000)/10); return `${s}.${c.toString().padStart(2,'0')}`; }
+        function updateTimer() { document.getElementById('timerDisplay').textContent = fmt(elapsed); document.getElementById('currentTime').textContent = (elapsed/1000).toFixed(2); }
+        function updateChartJs() {
+            let ctx = document.getElementById('timeChart').getContext('2d');
+            if(chartIns) chartIns.destroy();
+            let data = times.slice(0,12).reverse();
+            if(typeof Chart !== 'undefined') {
+                chartIns = new Chart(ctx, { type: 'line', data: { labels: data.map((_,i)=>i+1), datasets: [{ label: '秒數', data: data, borderColor: '#feca57', backgroundColor: 'rgba(254,202,87,0.1)', fill: true, tension: 0.3 }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' } } } } });
+            }
+        }
+        function saveTime(sec) {
+            if(sec <= 0) return;
+            times.unshift(sec);
+            if(times.length > 12) times.pop();
+            localStorage.setItem('timesList', JSON.stringify(times));
+            if(sec < best) { best = sec; localStorage.setItem('bestTime', best); }
+            document.getElementById('bestTime').textContent = best.toFixed(2);
+            if(times.length >= 5) { let a5 = times.slice(0,5); a5.sort((a,b)=>a-b); let ao5 = (a5[1]+a5[2]+a5[3])/3; document.getElementById('ao5').textContent = ao5.toFixed(2); }
+            updateChartJs();
+        }
+        document.getElementById('startTimerBtn').onclick = () => { if(timerRun) return; timerRun = true; let start = Date.now() - elapsed; timerInt = setInterval(() => { elapsed = Date.now() - start; updateTimer(); }, 10); };
+        document.getElementById('stopTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); if(timerRun) saveTime(elapsed/1000); timerRun = false; };
+        document.getElementById('resetTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); timerRun = false; elapsed = 0; updateTimer(); };
+        
+        document.getElementById('scrambleBtn').onclick = () => { randomScramble(); };
+        
+        // 章節列表
+        const chaps = [];
+        for(let i=1;i<=50;i++) { let title = `第${i}章`; if(i===1) title += ' 青衫磊落險峰行'; else if(i===2) title += ' 武痴百勝刀'; else if(i===50) title += ' 教單于折箭，奮英雄怒'; else title += ' ○○○'; chaps.push(title); }
+        const chapDiv = document.getElementById('chapterList');
+        chaps.forEach((ch) => { let d = document.createElement('div'); d.textContent = ch; d.style.padding = '5px 0'; d.style.borderBottom = '1px solid rgba(218,165,32,0.2)'; d.style.cursor = 'pointer'; d.onclick = () => alert(`📖 ${ch}`); chapDiv.appendChild(d); });
+        
+        // 隨機武功
+        const skills = ['降龍十八掌', '六脈神劍', '北冥神功', '天山折梅手', '凌波微步', '斗轉星移', '一陽指', '打狗棒法', '易筋經', '小無相功'];
+        document.getElementById('luckBtn').onclick = () => { let s = skills[Math.floor(Math.random()*skills.length)]; document.getElementById('luckResult').innerHTML = `✨ 抽到：<strong style="color:#ffd700">${s}</strong> ✨`; };
+        
+        // 角色切換
+        const cards = document.querySelectorAll('.character-card');
+        const dragonTitle = document.querySelector('#dragonContent h1');
+        const dragonQuote = document.getElementById('dragonQuote');
+        const charMap = {
+            qiaofeng: { title: '🐉 天龍八部 · 喬峰篇', quote: '「我喬峰要走，你們誰也攔不住！」' },
+            duanyu: { title: '🌸 天龍八部 · 段譽篇', quote: '「人生如夢，一樽還酹江月。」' },
+            xuzhu: { title: '🙏 天龍八部 · 虛竹篇', quote: '「小僧虛竹，少林寺弟子。」' }
+        };
+        cards.forEach(card => {
+            card.onclick = () => {
+                const char = card.getAttribute('data-char');
+                if(char && charMap[char]) {
+                    dragonTitle.innerHTML = charMap[char].title;
+                    dragonQuote.innerHTML = charMap[char].quote;
+                }
+            };
+        });
+        
+        // 語錄輪播
+        const quotes = ["阿朱就是阿朱，四海列國，千秋萬載，就只一個阿朱。","我喬峰要走，你們誰也攔不住！","人生在世，去若朝露。","無人不冤，有情皆孽。","紅顏彈指老，剎那芳華。"];
+        let qIdx = 0;
+        setInterval(() => { if(dragonContent.classList.contains('active')) { qIdx = (qIdx+1)%quotes.length; dragonQuote.style.opacity = '0'; setTimeout(() => { dragonQuote.innerHTML = `「${quotes[qIdx]}」`; dragonQuote.style.opacity = '1'; }, 300); } }, 6000);
+        
+        // 初始化
+        createCubeHTML();
+        randomScramble();
+        setTimeout(() => { searchVideos('魔方教學', 'cube'); searchVideos('天龍八部', 'dragon'); }, 500);
+        if(best !== Infinity) document.getElementById('bestTime').textContent = best.toFixed(2);
+        updateChartJs();
+    })();
+</script>
+</body>
+</html>
